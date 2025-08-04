@@ -1,0 +1,73 @@
+<%
+def issuer_info(issuer_name)
+  [
+    "caIssuers;URI:#{OcspHelpers.ocsp_domain}/#{issuer_name}.crt",
+    "OCSP;URI:#{OcspHelpers.ocsp_domain}"
+  ].join(',')
+end
+%>
+<% crl_info = "URI:#{OcspHelpers.ocsp_domain}" %>
+
+# Internal certificates
+root:
+  critical:
+    basicConstraints: 'CA:TRUE'
+    keyUsage:         'keyCertSign,cRLSign'
+  non_critical:
+    subjectKeyIdentifier: 'hash'
+
+subca:
+  critical:
+    basicConstraints: 'CA:TRUE,pathlen:0'
+    keyUsage:         'keyCertSign,cRLSign'
+  non_critical:
+    subjectKeyIdentifier:   'hash'
+    extendedKeyUsage:       'clientAuth,serverAuth'
+    authorityKeyIdentifier: 'keyid:always'
+    authorityInfoAccess:    <%= issuer_info('root') %>
+    crlDistributionPoints:  <%= crl_info %>
+    nameConstraints:        'excluded;IP:0.0.0.0/0.0.0.0,excluded;IP:0:0:0:0:0:0:0:0/0:0:0:0:0:0:0:0'
+
+ocsp:
+  critical:
+    basicConstraints: 'CA:false'
+    keyUsage:         'digitalSignature'
+  non_critical:
+    authorityKeyIdentifier: 'keyid:always'
+    extendedKeyUsage:       'OCSPSigning'
+    noCheck:                'yes'
+
+# Certificate extensions from Openssl cookbook
+server:
+  critical:
+    basicConstraints: 'CA:false'
+    keyUsage:         'digitalSignature,keyEncipherment'
+  non_critical:
+    subjectKeyIdentifier:   'hash'
+    extendedKeyUsage:       'clientAuth,serverAuth'
+    authorityKeyIdentifier: 'keyid:always'
+    authorityInfoAccess:    <%= issuer_info('subca') %>
+    crlDistributionPoints:  <%= crl_info %>
+
+client:
+  critical:
+    basicConstraints: 'CA:false'
+    keyUsage:         'digitalSignature'
+  non_critical:
+    subjectKeyIdentifier:   'hash'
+    extendedKeyUsage:       'clientAuth'
+    authorityKeyIdentifier: 'keyid:always'
+    authorityInfoAccess:    <%= issuer_info('subca') %>
+    crlDistributionPoints:  <%= crl_info %>
+
+# Common certificate extensions
+developer:
+  critical:
+    basicConstraints: 'CA:false'
+    keyUsage:         'digitalSignature,keyEncipherment,dataEncipherment,nonRepudiation'
+  non_critical:
+    subjectKeyIdentifier:   'hash'
+    extendedKeyUsage:       'clientAuth,emailProtection,codeSigning'
+    authorityKeyIdentifier: 'keyid:always'
+    authorityInfoAccess:    <%= issuer_info('subca') %>
+    crlDistributionPoints:  <%= crl_info %>
